@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f7e6ef">
+<title>マリーのパンがなければケーキを取ればいいじゃない！</title>
+<style>
+  :root{
+    --bg1:#f9eef4;
+    --bg2:#e7d8c8;
+    --ink:#352d35;
+    --panel:rgba(255,255,255,.86);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#eadfd8;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;color:var(--ink)}
+  body{display:flex;justify-content:center;align-items:center}
+  #wrap{
+    position:relative;
+    width:min(100vw,520px);
+    height:100dvh;
+    max-height:920px;
+    overflow:hidden;
+    background:
+      radial-gradient(circle at 20% 15%, rgba(255,255,255,.9), transparent 28%),
+      linear-gradient(180deg,var(--bg1) 0%,#f6e8d5 60%,var(--bg2) 100%);
+    touch-action:none;
+  }
+  #wrap:before,#wrap:after{
+    content:"";position:absolute;top:0;bottom:0;width:34px;opacity:.12;pointer-events:none;
+    background:repeating-linear-gradient(90deg,#7e5a56 0 3px,transparent 3px 10px)
+  }
+  #wrap:before{left:0} #wrap:after{right:0}
+  #hud{
+    position:absolute;z-index:5;left:10px;right:10px;top:max(10px,env(safe-area-inset-top));
+    display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center
+  }
+  .pill{
+    background:var(--panel);border:1px solid rgba(80,55,70,.14);border-radius:16px;
+    padding:9px 11px;box-shadow:0 4px 14px rgba(80,55,70,.10);font-weight:800;font-size:14px
+  }
+  #score{text-align:left} #lives{text-align:right}
+  #targetBox{
+    text-align:center;min-width:118px;padding:7px 12px
+  }
+  #targetLabel{font-size:11px;opacity:.65;display:block;letter-spacing:.1em}
+  #target{font-size:25px;line-height:1.05;white-space:nowrap}
+  #combo{
+    position:absolute;z-index:5;top:82px;left:0;right:0;text-align:center;font-weight:900;
+    font-size:20px;text-shadow:0 2px 0 white;pointer-events:none
+  }
+  canvas{position:absolute;inset:0;width:100%;height:100%}
+  #start,#gameover{
+    position:absolute;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;
+    background:linear-gradient(rgba(249,238,244,.86),rgba(246,232,213,.90));backdrop-filter:blur(4px)
+  }
+  #gameover{display:none}
+  .card{
+    width:100%;max-width:410px;background:rgba(255,255,255,.93);border-radius:24px;padding:24px 20px;
+    border:1px solid rgba(80,55,70,.14);box-shadow:0 20px 60px rgba(67,45,55,.20);text-align:center
+  }
+  h1{font-size:28px;line-height:1.25;margin:0 0 12px}
+  .sub{font-size:14px;line-height:1.7;margin:0 0 18px;color:#5b4c55}
+  .how{
+    font-size:14px;line-height:1.65;text-align:left;background:#faf3f5;border-radius:16px;padding:13px 15px;margin:0 0 18px
+  }
+  button{
+    width:100%;border:0;border-radius:16px;padding:15px 16px;font-size:18px;font-weight:900;
+    background:#d86f98;color:white;box-shadow:0 6px 0 #ae4f72;cursor:pointer
+  }
+  button:active{transform:translateY(3px);box-shadow:0 3px 0 #ae4f72}
+  #fact{font-size:13px;line-height:1.65;background:#f7f0df;border-radius:14px;padding:12px;margin:14px 0 18px;text-align:left}
+  #finalScore{font-size:34px;font-weight:900;margin:8px 0}
+  #footerTip{
+    position:absolute;z-index:4;bottom:max(8px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;
+    font-size:12px;font-weight:700;opacity:.55;pointer-events:none
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <div class="pill" id="score">SCORE 0</div>
+    <div class="pill" id="targetBox"><span id="targetLabel">とるもの</span><span id="target">🥖 パン</span></div>
+    <div class="pill" id="lives">♥♥♥</div>
+  </div>
+  <div id="combo"></div>
+  <canvas id="game"></canvas>
+  <div id="footerTip">画面を左右にドラッグしてマリーを動かす</div>
+
+  <div id="start">
+    <div class="card">
+      <h1>マリーの<br>パンがなければ<br>ケーキを取ればいいじゃない！</h1>
+      <p class="sub">落ちてくるパンとケーキを見分けて、上に表示されたものだけキャッチ！</p>
+      <div class="how">
+        ① 上のお題を確認<br>
+        ② マリーを左右にドラッグ<br>
+        ③ 正解を取ると得点<br>
+        ④ 間違えるとハートが減る<br>
+        ⑤ 連続正解でコンボ！
+      </div>
+      <button id="startBtn" type="button">ゲームスタート</button><div style="font-size:12px;opacity:.55;margin-top:12px">ボタンが反応しない場合は、この開始画面の空いている場所もタップできます。</div>
+    </div>
+  </div>
+
+  <div id="gameover">
+    <div class="card">
+      <div style="font-size:42px">👑</div>
+      <h1 style="font-size:25px">ゲーム終了！</h1>
+      <div id="finalScore">0点</div>
+      <div id="rankText" class="sub"></div>
+      <div id="fact"><b>歴史ミニ知識</b><br>
+        「パンがなければケーキを食べればいいじゃない」という有名な言葉を、マリー・アントワネット本人が言ったという確かな証拠はありません。
+      </div>
+      <button id="retryBtn">もう一度遊ぶ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const wrap = document.getElementById('wrap');
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const livesEl = document.getElementById('lives');
+  const targetEl = document.getElementById('target');
+  const comboEl = document.getElementById('combo');
+  const startLayer = document.getElementById('start');
+  const overLayer = document.getElementById('gameover');
+  const finalScoreEl = document.getElementById('finalScore');
+  const rankText = document.getElementById('rankText');
+
+  let W=0,H=0,dpr=1;
+  let running=false,last=0,spawnTimer=0,targetTimer=0;
+  let score=0,lives=3,combo=0,bestCombo=0,elapsed=0;
+  let items=[],particles=[];
+  let targetType='bread';
+  let pointerActive=false;
+
+  const player = {x:0,y:0,w:82,h:110,targetX:0};
+
+  function resize(){
+    const r = wrap.getBoundingClientRect();
+    W = r.width; H = r.height; dpr = Math.min(window.devicePixelRatio||1,2);
+    canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    player.y = H-150;
+    if(!player.x){ player.x=W/2; player.targetX=W/2; }
+  }
+  addEventListener('resize',resize); resize();
+
+  function setTarget(type){
+    targetType=type;
+    targetEl.textContent = type==='bread' ? '🥖 パン' : '🍰 ケーキ';
+  }
+
+  function reset(){
+    score=0;lives=3;combo=0;bestCombo=0;elapsed=0;
+    items=[];particles=[];spawnTimer=0;targetTimer=0;
+    player.x=W/2;player.targetX=W/2;
+    setTarget(Math.random()<.5?'bread':'cake');
+    updateHUD();
+  }
+
+  function updateHUD(){
+    scoreEl.textContent=`SCORE ${score}`;
+    livesEl.textContent='♥'.repeat(Math.max(0,lives))+'♡'.repeat(Math.max(0,3-lives));
+    comboEl.textContent=combo>=3?`${combo} COMBO!`:'';
+  }
+
+  function spawn(){
+    const type=Math.random()<.5?'bread':'cake';
+    const size=42+Math.random()*14;
+    items.push({
+      type,x:34+Math.random()*(W-68),y:-40,size,
+      speed:145 + Math.min(210,elapsed*4.2)+Math.random()*45,
+      rot:(Math.random()-.5)*.7,vr:(Math.random()-.5)*1.6
+    });
+  }
+
+  function burst(x,y,good){
+    for(let i=0;i<10;i++){
+      particles.push({x,y,vx:(Math.random()-.5)*170,vy:-40-Math.random()*150,
+        life:.55+Math.random()*.35,max:.9,r:2+Math.random()*4,good});
+    }
+  }
+
+  function hitItem(it){
+    const px=player.x, py=player.y;
+    return Math.abs(it.x-px)<(player.w*.42+it.size*.28) &&
+           Math.abs(it.y-py)<(player.h*.30+it.size*.32);
+  }
+
+  function drawBackground(){
+    ctx.save();
+    ctx.globalAlpha=.16;
+    for(let y=135;y<H;y+=90){
+      ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.strokeStyle='#8f6f6e';ctx.lineWidth=1;ctx.stroke();
+    }
+    ctx.restore();
+
+    // palace floor
+    ctx.fillStyle='rgba(128,93,77,.12)';
+    ctx.fillRect(0,H-92,W,92);
+    ctx.strokeStyle='rgba(128,93,77,.18)';
+    for(let x=-H;x<W+H;x+=55){
+      ctx.beginPath();ctx.moveTo(x,H);ctx.lineTo(x+90,H-92);ctx.stroke();
+    }
+  }
+
+  function drawMarie(){
+    const x=player.x,y=player.y;
+    ctx.save();ctx.translate(x,y);
+
+    // skirt
+    ctx.fillStyle='#8ab2d9';
+    ctx.beginPath();ctx.moveTo(-35,18);ctx.quadraticCurveTo(-52,58,-48,85);
+    ctx.quadraticCurveTo(0,103,48,85);ctx.quadraticCurveTo(52,58,35,18);ctx.closePath();ctx.fill();
+
+    // torso
+    ctx.fillStyle='#d9edf7';ctx.beginPath();ctx.roundRect(-28,-20,56,52,15);ctx.fill();
+    ctx.strokeStyle='#a97ea4';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(0,28);ctx.stroke();
+
+    // arms
+    ctx.strokeStyle='#f2c7b4';ctx.lineWidth=11;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(-25,-3);ctx.lineTo(-43,25);ctx.moveTo(25,-3);ctx.lineTo(43,25);ctx.stroke();
+
+    // head
+    ctx.fillStyle='#f3c9b5';ctx.beginPath();ctx.arc(0,-46,29,0,Math.PI*2);ctx.fill();
+
+    // hair
+    ctx.fillStyle='#e9dfd6';
+    ctx.beginPath();ctx.arc(0,-64,28,Math.PI,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(-20,-48,12,0,Math.PI*2);ctx.arc(20,-48,12,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.ellipse(0,-89,18,26,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#d7a9ba';ctx.beginPath();ctx.arc(0,-104,7,0,Math.PI*2);ctx.fill();
+
+    // face
+    ctx.fillStyle='#4c3b43';ctx.beginPath();ctx.arc(-9,-47,2.5,0,Math.PI*2);ctx.arc(9,-47,2.5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#b25f6b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-38,7,.2,Math.PI-.2);ctx.stroke();
+
+    // crown basket area
+    ctx.strokeStyle='#8d6b45';ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(0,4,32,0,Math.PI);ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawItem(it){
+    ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.rot);
+    ctx.font=`${it.size}px Apple Color Emoji, sans-serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(it.type==='bread'?'🥖':'🍰',0,0);
+    ctx.restore();
+  }
+
+  function update(dt){
+    elapsed += dt;
+    player.x += (player.targetX-player.x)*Math.min(1,dt*14);
+    player.x=Math.max(48,Math.min(W-48,player.x));
+
+    spawnTimer -= dt;
+    const interval=Math.max(.34,.78-elapsed*.008);
+    if(spawnTimer<=0){spawn();spawnTimer=interval;}
+
+    targetTimer -= dt;
+    if(targetTimer<=0){
+      setTarget(Math.random()<.5?'bread':'cake');
+      targetTimer=4.2+Math.random()*2.4;
+    }
+
+    for(let i=items.length-1;i>=0;i--){
+      const it=items[i];it.y+=it.speed*dt;it.rot+=it.vr*dt;
+      if(hitItem(it)){
+        if(it.type===targetType){
+          combo++;bestCombo=Math.max(bestCombo,combo);
+          score += 1 + Math.floor(combo/5);
+          burst(it.x,it.y,true);
+          if(navigator.vibrate) navigator.vibrate(18);
+        }else{
+          combo=0;lives--;burst(it.x,it.y,false);
+          if(navigator.vibrate) navigator.vibrate([35,35,35]);
+        }
+        items.splice(i,1);updateHUD();
+        if(lives<=0){endGame();return;}
+      } else if(it.y>H+55){
+        // Missing the correct target breaks combo, but does not cost a life.
+        if(it.type===targetType){combo=0;updateHUD();}
+        items.splice(i,1);
+      }
+    }
+
+    for(let i=particles.length-1;i>=0;i--){
+      const p=particles[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=300*dt;
+      if(p.life<=0)particles.splice(i,1);
+    }
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    drawBackground();
+    for(const it of items) drawItem(it);
+    for(const p of particles){
+      ctx.globalAlpha=Math.max(0,p.life/p.max);
+      ctx.fillStyle=p.good?'#f3b83f':'#c85b6d';
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+      ctx.globalAlpha=1;
+    }
+    drawMarie();
+  }
+
+  function loop(t){
+    if(!running)return;
+    if(!last)last=t;
+    const dt=Math.min(.033,(t-last)/1000);last=t;
+    update(dt);draw();
+    requestAnimationFrame(loop);
+  }
+
+  addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!running) startGame();});
+
+  function startGame(){
+    reset();startLayer.style.display='none';overLayer.style.display='none';
+    running=true;last=0;requestAnimationFrame(loop);
+  }
+
+  function endGame(){
+    running=false;
+    finalScoreEl.textContent=`${score}点`;
+    const rank = score>=60?'ヴェルサイユ級の選別眼！':
+                 score>=35?'王妃級のキャッチ力！':
+                 score>=15?'なかなかのパン職人！':'まだまだ宮廷修行中！';
+    rankText.textContent=`${rank}　最高コンボ：${bestCombo}`;
+    overLayer.style.display='flex';
+  }
+
+  function pointerX(e){
+    const r=wrap.getBoundingClientRect();
+    return (e.clientX ?? e.touches?.[0]?.clientX ?? W/2)-r.left;
+  }
+  wrap.addEventListener('pointerdown',e=>{pointerActive=true;player.targetX=pointerX(e);});
+  wrap.addEventListener('pointermove',e=>{if(pointerActive){player.targetX=pointerX(e);e.preventDefault();}});
+  wrap.addEventListener('pointerup',()=>pointerActive=false);
+  wrap.addEventListener('pointercancel',()=>pointerActive=false);
+
+  const startBtn = document.getElementById('startBtn');
+  const retryBtn = document.getElementById('retryBtn');
+
+  function safeStart(e){
+    if(e){ e.preventDefault(); e.stopPropagation(); }
+    if(!running) startGame();
+  }
+
+  startBtn.addEventListener('click', safeStart, {passive:false});
+  startBtn.addEventListener('touchend', safeStart, {passive:false});
+  startLayer.addEventListener('click', safeStart, {passive:false});
+  startLayer.addEventListener('touchend', safeStart, {passive:false});
+
+  retryBtn.addEventListener('click', safeStart, {passive:false});
+  retryBtn.addEventListener('touchend', safeStart, {passive:false});
+
+  draw();
+})();
+</script>
+</body>
+</html>
